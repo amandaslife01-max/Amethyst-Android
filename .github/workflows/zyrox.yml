@@ -1,0 +1,57 @@
+name: Build Zyrox Launcher
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Apply Zyrox name and red-blue theme
+        run: |
+          G=app_pojavlauncher/build.gradle
+          C=app_pojavlauncher/src/main/res/values/colors.xml
+          sed -i -E 's/("app_(short_)?name", )"Amethyst( \(Debug\))?"/\1"Zyrox Launcher"/' $G
+          color() { sed -i -E "s|(<color name=\"$1\">)[^<]*|\1$2|" $C; }
+          color minebutton_color '#E53935'
+          color background_app '#0B1026'
+          color background_status_bar '#121B3F'
+          color background_bottom_bar '#162352'
+          color background_overlay '#1E3A8A'
+          color control_button_color '#4C1E88E5'
+          color control_button_pressed_color '#80E53935'
+          grep -q 'Zyrox Launcher' $G
+          grep -q '#E53935' $C
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Get JRE 8
+        uses: dawidd6/action-download-artifact@v9
+        with:
+          workflow: build.yml
+          path: app_pojavlauncher/src/main/assets/components/jre
+          workflow_conclusion: completed
+          repo: AngelAuraMC/angelauramc-openjdk-build
+          branch: buildjre8
+          name: jre8-pojav
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          validate-wrappers: false
+          gradle-version: '9.6.1'
+
+      - name: Build APK
+        run: |
+          ./scripts/languagelist_updater.sh
+          gradle :app_pojavlauncher:assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Zyrox-Launcher-APK
+          path: app_pojavlauncher/build/outputs/apk/debug/*.apk
